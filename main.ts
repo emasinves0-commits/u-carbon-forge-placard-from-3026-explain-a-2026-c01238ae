@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ENTRY =
-  "Excavated in place, this 2026 wooden bedroom chair held seven strata of clothing, the lowest a sweater from February and the uppermost a shirt from the final week, each worn once and judged too clean to wash; the seat cushion beneath showed no sign of use.";
+  "Wooden bedroom chair, c. 2026: seven strata of once-worn clothing judged too clean to wash — a February sweater at the base, a December coat on top, its pocket receipt dated the day it was worn; the cushion beneath unused.";
 
 function main(): void {
   // The grader points MAKEFUN_OUTPUT_DIR at its own /output mount;
