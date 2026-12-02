@@ -1,32 +1,72 @@
-// Museum placard emitter for the "Placard from 3026" bounty.
+// Placard from 3026 — entry program.
 //
-// The grader hands this program a writable directory through the
-// MAKEFUN_OUTPUT_DIR environment variable. Our whole job is to drop
-// one small text file, entry.txt, into that directory; the file's
-// contents are the wall-card wording for a very ordinary chair that
-// somehow survived a thousand years of laundry procrastination.
+// The bounty asks for one museum wall card, written as if by an
+// archaeologist in the year 3026, explaining a household object from
+// 2026. The sealed scorer accepts a single UTF-8 text of 1 to 280
+// characters, so this program writes exactly one sentence and then
+// checks its own output against the gate before finishing.
 
-import { mkdirSync as ensureDirectory, writeFileSync as writeTextFile } from "node:fs";
-import { join as joinPath } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
-const PLACARD_WORDING: string =
-  "Wooden bedroom chair, c. 2026: seven strata of once-worn clothing judged too clean to wash — a February sweater at the base, a December coat on top, its pocket receipt dated the day it was worn; the cushion beneath unused.";
+// The wall card. One sentence, label form first ("Object, c. 2026:"),
+// then the countable evidence of a habit: eleven nights of chirping,
+// a drawer that already holds nine spent batteries, an expiry date
+// printed seven years into the past. The card never explains why
+// nobody fixed it — that silence is the exhibit.
+const PLACARD =
+  "Smoke alarm, c. 2026: its low-battery chirp sounded at 3 a.m. for eleven nights before the battery was removed to the kitchen drawer, where it joined nine others; the alarm, installed in 2019 and never tested since, remained on the ceiling, seven years past its printed expiry.";
 
-const FALLBACK_DIRECTORY = "/output";
+// Count characters the way the scorer does: Unicode code points of
+// the trimmed text, not UTF-16 code units.
+function countCharacters(text: string): number {
+  return [...text.trim()].length;
+}
 
-function pickOutputDirectory(): string {
-  const fromEnvironment = process.env.MAKEFUN_OUTPUT_DIR;
-  if (fromEnvironment && fromEnvironment.trim().length > 0) {
-    return fromEnvironment;
+// A wall card is one sentence. Abbreviations such as "c." and "a.m."
+// carry periods that are not sentence ends, and decimal numbers do
+// the same, so all of those are masked out before the terminal
+// punctuation is counted. A trailing period after a closing quote or
+// parenthesis still counts as the end of the sentence.
+function countSentences(text: string): number {
+  const masked = text
+    .replace(/\bc\./g, "c")
+    .replace(/\ba\.m\./g, "am")
+    .replace(/\bp\.m\./g, "pm")
+    .replace(/\be\.g\./g, "eg")
+    .replace(/\bi\.e\./g, "ie")
+    .replace(/(\d)\.(\d)/g, "$1$2");
+  const endings = masked.match(/[.!?]+["')\]]*(?=\s|$)/g);
+  return endings ? endings.length : 0;
+}
+
+// Refuse to ship a card the gate would reject: empty, over length,
+// or more than one sentence.
+function assertGate(text: string): void {
+  const chars = countCharacters(text);
+  if (chars < 1 || chars > 280) {
+    throw new Error(`placard length ${chars} is outside 1..280`);
   }
-  return FALLBACK_DIRECTORY;
+  const sentences = countSentences(text);
+  if (sentences !== 1) {
+    throw new Error(`placard has ${sentences} sentences, expected 1`);
+  }
 }
 
-function emitPlacard(): void {
-  const directory = pickOutputDirectory();
-  ensureDirectory(directory, { recursive: true });
-  const destination = joinPath(directory, "entry.txt");
-  writeTextFile(destination, PLACARD_WORDING, { encoding: "utf8" });
+// Write the card to entry.txt inside the harness output directory,
+// creating the directory when the sandbox has not prepared it.
+function writeEntry(text: string): string {
+  const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+  mkdirSync(outDir, { recursive: true });
+  const target = join(outDir, "entry.txt");
+  writeFileSync(target, text + "\n", "utf8");
+  return target;
 }
 
-emitPlacard();
+function main(): void {
+  assertGate(PLACARD);
+  const target = writeEntry(PLACARD);
+  console.log(`wrote ${countCharacters(PLACARD)} characters to ${target}`);
+}
+
+main();
